@@ -101,19 +101,46 @@ if [[ $# -lt 1 ]]; then
     log "Usage: $0 <ticket_id> [other options: -b branch_to_use, -r new_branch_name]"
     exit 1
 fi
-TICKET_ID="$1"; shift
+if [[ "$1" == "." ]]; then
+    TICKET_ID="${CALL_DIR#"$TICKETS_PATH"/}"
+    TICKET_ID="${TICKET_ID%%/*}"
+    if [[ -z "$TICKET_ID" ]]; then
+        log "Error: not in odoo tickets path"
+        exit 1
+    fi
+else
+    TICKET_ID="$1"
+fi
+shift 1
+
 BRANCH=""
 RENAME_BRANCH=""
 VERSION=""
+
+MOVE_TO=""
+REBASE=""
 
 # Optional:
 # -b branch (create with existing branch)
 # -r branch (rename to given branch)
 while [[ $# -gt 0 ]]; do
     case $1 in
-        -b|--branch)     BRANCH="$2"; shift 2 ;;
+        # remove origin prefix before ':'
+        -b|--branch)     BRANCH="${2#*:}"; shift 2 ;;
         -r|--rename)     RENAME_BRANCH="$2"; shift 2 ;;
         -v|--version)    VERSION="$2"; shift 2 ;;
+        # TODO move / rebase
+        # Maybe split into shorter shortcuts without being related to opw ?
+        # Or add shortcuts for some of these commands ?
+        # Split into opw specific shortcuts/actions and the others
+        # -oe|--enterprise)       MOVE_TO="oe"; shift 1 ;;
+        # -oc|--community)        MOVE_TO="oc"; shift 1 ;;
+        # Testing additional tools
+        # --clean)                MOVE_TO="oc"; shift 1 ;;
+        # -rb|--rebase)           REBASE="true"; shift 1 ;;
+        # -rbe|--rebase-oe)       REBASE="oe"; shift 1 ;;
+        # -rbc|--rebase-oc)       REBASE="oc"; shift 1 ;;
+        # -s|--shell)       REBASE="oc"; shift 1 ;;
         *) log "Unknown option $1"; exit 1;;
     esac
 done

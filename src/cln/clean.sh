@@ -34,15 +34,17 @@ for folder in "$TICKETS_PATH"/*; do
         last_commit_oe=$(git -C "${folder}/enterprise" log -1 --pretty=format:"%h %s")
         log "OE: $last_commit_oe"
 
+        log "https://www.odoo.com/odoo/all-tasks/${opw_id}"
+
         read -p "Do you want to delete this worktree? [y/n]: " yn
         case "$yn" in
             [Yy]* )
                 log "Deleting $folder"
                 [ -d "$folder/odoo" ] && \
-                    git -C "$ODOO_OC_PATH" worktree remove "${folder}/odoo"
+                    git -C "$ODOO_OC_PATH" worktree remove --force "${folder}/odoo"
 
                 [ -d "$folder/enterprise" ] && \
-                    git -C "$ODOO_OE_PATH" worktree remove "${folder}/enterprise"
+                    git -C "$ODOO_OE_PATH" worktree remove --force "${folder}/enterprise"
 
                 # TODO clean delete ?
                 rm "${folder}/.vscode/launch.json"
