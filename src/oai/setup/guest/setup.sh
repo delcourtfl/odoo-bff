@@ -6,10 +6,12 @@ set -euo pipefail
 # ==========================================
 # HOST: python3 -m http.server 8000 --bind 0.0.0.0
 # Then use VirtualBox NAT gateway address (check ip route in guest vm, usually 10.0.2.2)
-# GUEST: curl -fsS http://10.0.2.2:8000/guest_setup.sh -o guest_setup.sh
-# GUEST: sudo bash ./guest_setup.sh
+# curl -fsS http://10.0.2.2:8000/setup.sh -o setup.sh
+# sudo bash ./setup.sh
+# Also extract the tools:
+# curl -fsS http://10.0.2.2:8000/tools.sh -o tools.sh
 
-SSH_PORT=22
+SSH_PORT="${SSH_PORT:-22}"
 
 echo "=================================="
 echo " Ubuntu VM - SSH Guest Setup"
