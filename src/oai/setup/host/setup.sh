@@ -6,6 +6,7 @@ set -euo pipefail
 # ==========================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+echo "$SCRIPT_DIR"
 CONFIG_FILE="$SCRIPT_DIR/../config.sh"
 if [[ ! -f "$CONFIG_FILE" ]]; then
     echo "ERROR: Configuration file not found: $CONFIG_FILE" >&2
@@ -14,36 +15,17 @@ fi
 source "$CONFIG_FILE"
 HTTP_DIR="$(cd "$(dirname "$CONFIG_FILE")/guest/" && pwd)"
 
-echo "Bash path: $(command -v bash)"
-echo "OS:       $(uname)"
-echo "OSTYPE:   $OSTYPE"
-if grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null; then
-    echo "Environment: WSL"
-    VBOX_WIN_PATH=$(wslpath -u "$VBOX_WIN_PATH")
-    if [[ ! -d "$VBOX_WIN_PATH" ]]; then
-        echo "ERROR: VirtualBox directory not found: $VBOX_WIN_PATH" >&2
-        exit 1
-    fi
-    VBOXMANAGE="$VBOX_WIN_PATH/$VBOX_WIN_EXE"
-    if [[ ! -f "$VBOXMANAGE" ]]; then
-        echo "ERROR: VBoxManage.exe not found: $VBOXMANAGE" >&2
-        exit 1
-    fi
-else
-    echo "Environment: Native Linux or another Unix-like system"
-fi
-
 echo "=========================================="
 echo " VirtualBox SSH Host Setup"
 echo "=========================================="
 
-echo "[1/5] Checking VM..."
+echo "[1/7] Checking VM..."
 if ! "$VBOXMANAGE" list vms | grep -F "\"$VM_NAME\"" >/dev/null; then
     echo "ERROR: VM '$VM_NAME' not found."
     exit 1
 fi
 
-echo "[2/5] Checking VM state..."
+echo "[2/7] Checking VM state..."
 VM_INFO=$("$VBOXMANAGE" showvminfo "$VM_NAME" --machinereadable)
 if grep -q '^VMState="running"' <<< "$VM_INFO"; then
     echo "VM '$VM_NAME' is already running. Can't update settings."
@@ -60,7 +42,7 @@ else
     "$VBOXMANAGE" startvm "$VM_NAME" --type gui
 fi
 
-echo "[3/5] Checking SSH client..."
+echo "[3/7] Checking SSH client..."
 if command -v ssh >/dev/null 2>&1; then
     echo "OpenSSH client available."
 else
@@ -68,7 +50,7 @@ else
     echo "Install OpenSSH Client."
 fi
 
-echo "[4/5] Setting git daemon user and group..."
+echo "[4/7] Setting git daemon user and group..."
 : "${GIT_DAEMON_USER:?GIT_DAEMON_USER is not configured}"
 : "${GIT_DAEMON_GROUP:?GIT_DAEMON_GROUP is not configured}"
 if ! getent group "$GIT_DAEMON_GROUP" >/dev/null 2>&1; then
@@ -92,12 +74,14 @@ CURRENT_USER="$(id -un)"
 if ! id -nG "$CURRENT_USER" | tr ' ' '\n' | grep -Fxq "$GIT_DAEMON_GROUP"; then
     sudo usermod -aG "$GIT_DAEMON_GROUP" "$CURRENT_USER"
     echo "Added $CURRENT_USER to group $GIT_DAEMON_GROUP"
+    # Note on windows: https://stackoverflow.com/questions/73485958/how-to-correct-git-reporting-detected-dubious-ownership-in-repository-withou
+    # Better to use windows for git command in that case
     echo "NOTE: Log out and back in for group membership to take effect."
 else
     echo "$CURRENT_USER is already a member of $GIT_DAEMON_GROUP"
 fi
 
-echo "[5/5] Starting HTTP server to share guest script..."
+echo "[5/7] Starting HTTP server to share guest script..."
 HTTP_PID=""
 start_http_server() {
     echo "Starting bootstrap HTTP server on port $HOST_PORT..."
@@ -134,12 +118,20 @@ echo "1. In the Ubuntu guest VM, find the VirtualBox NAT gateway address:"
 echo "   ip route | awk '/default/ {print \$3; exit}'"
 echo "   It is usually 10.0.2.2."
 echo "2. Download the bootstrap script (replace NAT_GATEWAY with the address above):"
-echo "   curl -fsS http://NAT_GATEWAY:$HOST_PORT/ssh_setup.sh -o ssh_setup.sh"
+echo "   curl -fsS http://NAT_GATEWAY:8000/setup.sh -o setup.sh"
 echo "3. Execute the bootstrap script:"
-echo "   sudo bash ./ssh_setup.sh"
+echo "   sudo bash ./setup.sh"
 echo
 read -r -p "Press ENTER when guest SSH setup is complete..."
 stop_http_server
+
+echo "[5/5] Trying to connect by SSH..."
+SSH_TARGET="$VM_USER@$HOST_IP"
+SSH_OPTIONS=(-p "$HOST_PORT" -o ConnectTimeout=5 "$SSH_TARGET")
+if ! ssh "${SSH_OPTIONS[@]}" 'echo "SSH connection OK"'; then
+    echo "ERROR: Cannot connect to guest via SSH: $SSH_TARGET" >&2
+    exit 1
+fi
 
 echo
 echo "=========================================="
@@ -152,6 +144,6 @@ echo "Guest Port:  $GUEST_PORT"
 echo
 echo "Start your VM and connect using:"
 echo
-echo "ssh <ubuntu_user>@$HOST_IP -p $HOST_PORT"
+echo "ssh $VM_USER@$HOST_IP -p $HOST_PORT"
 echo
 echo "=========================================="

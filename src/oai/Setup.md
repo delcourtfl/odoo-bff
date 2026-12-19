@@ -169,3 +169,4 @@ ssh-copy-id -i ~/.ssh/odoo-vm.pub -p 3022 defl@127.0.0.1
 
 sudo apt install tmux
 
+git ls-remote git://10.0.2.2/odoo-bff
