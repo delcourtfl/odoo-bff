@@ -147,8 +147,39 @@ extract_patch_from_claude() {
     done
 
     # Get summary as well ?
-    ssh -p 3022 defl@127.0.0.1 "cd $guest_path && git diff ." > "$patch"
+    ssh -p 3022 defl@127.0.0.1 "cd $guest_path && git diff HEAD" > "$patch"
     # ssh claude-vm "cd $guest_path && git diff ." > "$patch"
+
+    echo "Patch saved to $patch"
+}
+
+get_diff_from_agent() {
+    local repo_path="$(git rev-parse --show-toplevel)"
+    local repo_name="$(basename $repo_path)"
+    local guest_path="~/GitHub/$repo_name"
+    local host_path="$repo_path/tmp"
+
+    mkdir -p "$host_path"
+    local patch="$host_path/agent.patch"
+    local i=1
+    while [[ -f "$patch" ]]; do
+        patch="$host_path/agent-$i.patch"
+        ((i++))
+    done
+
+    # ssh -p 3022 defl@127.0.0.1 "cd $guest_path && git diff HEAD" > "$patch"
+    ssh -p 3022 defl@127.0.0.1 bash -s -- "$guest_path" > "$patch" <<'REMOTE'
+set -e
+cd "$1"
+
+tmp_index=$(mktemp)
+export GIT_INDEX_FILE="$tmp_index"
+trap 'rm -f "$tmp_index"' EXIT
+
+git read-tree HEAD
+git add -N .
+git diff HEAD
+REMOTE
 
     echo "Patch saved to $patch"
 }
@@ -272,6 +303,9 @@ case "$shortcut" in
         ;;
     getpatch)
         extract_patch_from_claude "$1"
+        ;;
+    getdiff)
+        get_diff_from_agent
         ;;
     tmux)
         tmux_setup
